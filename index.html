@@ -1,0 +1,153 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>To-Do App</title>
+    <style>
+      body {
+        font-family: Arial, sans-serif;
+        background: #f4f5f7;
+        max-width: 600px;
+        margin: 60px auto;
+        padding: 20px;
+      }
+      form,
+      li {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+      }
+      input[type="text"] {
+        flex: 1;
+        padding: 12px;
+      }
+      button {
+        padding: 10px 15px;
+        background: #2563eb;
+        color: white;
+        border: none;
+        border-radius: 5px;
+        cursor: pointer;
+      }
+      ul {
+        padding: 0;
+      }
+      li {
+        background: white;
+        padding: 15px;
+        margin: 10px 0;
+        border-radius: 8px;
+      }
+      li span {
+        flex: 1;
+      }
+      .completed {
+        text-decoration: line-through;
+        color: gray;
+      }
+      .delete {
+        background: #dc2626;
+      }
+    </style>
+  </head>
+  <body>
+    <h1>My To-Do List</h1>
+
+    <form id="taskForm">
+      <input
+        id="taskInput"
+        type="text"
+        placeholder="Enter a new task"
+        required
+      />
+      <button type="submit">Add</button>
+    </form>
+
+    <ul id="taskList"></ul>
+
+    <script>
+      async function request(url, options = {}) {
+        const response = await fetch(url, options);
+        if (!response.ok) {
+          throw new Error("Request failed: " + response.status);
+        }
+        return response.json();
+      }
+
+      async function loadTasks() {
+        const tasks = await request("/tasks");
+        const list = document.getElementById("taskList");
+        list.replaceChildren();
+
+        tasks.forEach((task) => {
+          const li = document.createElement("li");
+
+          const checkbox = document.createElement("input");
+          checkbox.type = "checkbox";
+          checkbox.checked = task.completed;
+          checkbox.onchange = () => toggleTask(task);
+
+          const title = document.createElement("span");
+          title.textContent = task.title;
+
+          if (task.completed) {
+            title.className = "completed";
+          }
+
+          const button = document.createElement("button");
+          button.textContent = "Delete";
+          button.className = "delete";
+          button.onclick = () => deleteTask(task.id);
+
+          li.append(checkbox, title, button);
+          list.appendChild(li);
+        });
+      }
+
+      document.getElementById("taskForm").onsubmit = async function (event) {
+        event.preventDefault();
+
+        const input = document.getElementById("taskInput");
+        const title = input.value.trim();
+
+        if (!title) return;
+
+        await request("/tasks", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            title: title,
+            completed: false,
+          }),
+        });
+
+        input.value = "";
+        await loadTasks();
+      };
+
+      async function toggleTask(task) {
+        await request(`/tasks/${task.id}`, {
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            title: task.title,
+            completed: !task.completed,
+          }),
+        });
+
+        await loadTasks();
+      }
+
+      async function deleteTask(id) {
+        await request(`/tasks/${id}`, {
+          method: "DELETE",
+        });
+
+        await loadTasks();
+      }
+
+      loadTasks();
+    </script>
+  </body>
+</html>
